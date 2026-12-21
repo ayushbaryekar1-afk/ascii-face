@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ASCII Face Generator</title>
+<meta property="og:title" content="ASCII Face - my photo as code">
+<meta property="og:description" content="Open the link to watch a face turn into ASCII, then make your own.">
+<meta name="claude:search" content="A browser tool where you upload a photo and it turns into animated ASCII art, with a terminal typing code first and a scanline reveal. Neon hacker look, works on phone. Similar to the ASCII eyes python reel.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f3f6f4;--panel:#ffffff;--ink:#0a7a4a;--txt:#1b2a24;--mut:#5b6e66;--acc:#0a7a4a;--line:#c9d6cf;--glow:none;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#05090a;--panel:#0a1214;--ink:#39ff9c;--txt:#cfe9dd;--mut:#6f8f84;--acc:#39ff9c;--line:#16302a;--glow:0 0 18px rgba(57,255,156,.18)}}
+:root[data-theme="dark"]{--bg:#05090a;--panel:#0a1214;--ink:#39ff9c;--txt:#cfe9dd;--mut:#6f8f84;--acc:#39ff9c;--line:#16302a;--glow:0 0 18px rgba(57,255,156,.18)}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--txt);font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+main{max-width:760px;margin:0 auto;padding:18px 14px 40px}
+h1{font-size:20px;margin:0 0 4px;color:var(--acc);letter-spacing:.5px}
+p.sub{margin:0 0 14px;color:var(--mut);font-size:13px}
+.win{background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:var(--glow);overflow:hidden;margin-bottom:12px}
+.bar{display:flex;align-items:center;gap:6px;padding:8px 12px;border-bottom:1px solid var(--line);font-size:12px;color:var(--mut)}
+.dot{width:10px;height:10px;border-radius:50%}
+.term{padding:12px;font-size:12px;line-height:1.55;min-height:112px;white-space:pre-wrap;color:var(--txt)}
+.term .k{color:var(--acc)}.term .c{color:var(--mut)}
+.cur{display:inline-block;width:7px;height:13px;background:var(--acc);vertical-align:-2px;animation:b 1s steps(1) infinite}
+@keyframes b{50%{opacity:0}}
+.stage{padding:10px;display:flex;justify-content:center;background:var(--bg)}
+canvas{max-width:100%;height:auto;display:block}
+@media (max-width:560px){main{padding:12px 8px 32px}.stage{padding:4px}.ctl button,.ctl select,.ctl label.btn{flex:1 1 40%;text-align:center}.term{font-size:11px;min-height:104px}}
+.empty{display:block;width:100%;padding:44px 16px;text-align:center;color:var(--acc);font-size:14px;line-height:1.7;border:1.5px dashed var(--acc);border-radius:10px;cursor:pointer;animation:pulse 2.4s ease-in-out infinite}
+.empty .ic{font-size:38px;line-height:1}.empty span{color:var(--mut);font-size:12px}
+.empty.drag{background:var(--line)}
+@keyframes pulse{50%{opacity:.6}}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) canvas{filter:drop-shadow(0 0 5px rgba(57,255,156,.35))}}
+:root[data-theme="dark"] canvas{filter:drop-shadow(0 0 5px rgba(57,255,156,.35))}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;padding:12px;align-items:center}
+button,select,label.btn{font:inherit;font-size:14px;min-height:44px;touch-action:manipulation;background:var(--panel);color:var(--acc);border:1px solid var(--acc);border-radius:8px;padding:9px 12px;cursor:pointer}
+button.main,label.main{background:var(--acc);color:var(--bg);font-weight:700}
+input[type=file]{display:none}
+.row{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--mut);flex:1;min-width:180px}
+input[type=range]{flex:1;accent-color:var(--acc)}
+.view .edit{display:none!important}
+.lnk{flex:1;min-width:200px;font:inherit;font-size:12px;background:var(--bg);color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:11px}
+.note{font-size:11px;color:var(--mut);margin-top:8px}
+</style>
+</head>
+<body>
+<main>
+<h1>&gt; ASCII_FACE.py</h1>
+<p class="sub">Photo upload karo, code run hoga, aur tumhara face ASCII me ban jayega.</p>
+
+<div class="win">
+  <div class="bar"><span class="dot" style="background:#ff5f56"></span><span class="dot" style="background:#ffbd2e"></span><span class="dot" style="background:#27c93f"></span><span style="margin-left:6px">terminal</span></div>
+  <div class="term" id="term"><span class="c"># photo select karo...</span><span class="cur"></span></div>
+</div>
+
+<div class="win">
+  <div class="bar"><span class="dot" style="background:#ff5f56"></span><span class="dot" style="background:#ffbd2e"></span><span class="dot" style="background:#27c93f"></span><span id="meta" style="margin-left:6px">ASCII Eyes</span></div>
+  <div class="stage"><canvas id="cv" width="10" height="10" hidden></canvas><label for="f" class="empty" id="empty"><div class="ic">◉</div><b>Tap karke photo upload karo</b><br><span>ya yaha photo drop karo</span></label></div>
+  <div class="ctl">
+    <label class="btn main edit" for="f">Upload Photo</label>
+    <input type="file" id="f" accept="image/*">
+    <button id="replay">Replay</button>
+    <button id="mine" class="main" hidden>Make your own</button>
+    <button id="mklink" class="main edit">Create Link</button>
+    <button class="edit" id="saveimg">Save Image</button>
+    <button class="edit" id="rec">Record Video</button>
+    <select class="edit" id="ramp"><option value="classic">Classic</option><option value="blocks">Blocks</option><option value="code">Code</option><option value="bin">Binary</option></select>
+    <select class="edit" id="col"><option value="neon">Neon</option><option value="photo">Photo color</option><option value="white">White</option></select>
+    <div class="row edit">Detail <input type="range" id="cols" min="50" max="160" value="100"></div>
+  </div>
+</div>
+<div class="win" id="outw" hidden><div class="bar"><span>result — share ya long-press karke save karo</span></div><div class="stage" id="out"></div><div class="ctl"><button class="main" id="shr">Share</button></div></div>
+<div class="win" id="linkw" hidden><div class="bar"><span>shareable link (photo isme nahi hoti, sirf ASCII)</span></div><div class="ctl"><input class="lnk" id="lnk" readonly><button class="main" id="cp">Copy</button><button id="sh2">Share</button></div></div>
+<p class="note">Photo sirf tumhare browser me process hoti hai, kahin upload ya save nahi hoti. Result ko Save Image ya Record Video se bana ke WhatsApp, Instagram par share karo.</p>
+</main>
+
+<script>
+const $=id=>document.getElementById(id);
+const cv=$('cv'),ctx=cv.getContext('2d'),term=$('term');
+const RAMPS={classic:" .:-=+*#%@",blocks:" ░▒▓█",code:" .,:;i1tfLCG08@",bin:"  ·01"};
+let img=null,grid=null,run=0,t=1,raf=0;
+if(window.innerWidth<560){$('cols').min=40;$('cols').max=110;$('cols').value=64}
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+
+$('f').addEventListener('change',e=>{
+  const file=e.target.files[0];if(!file)return;
+  const im=new Image();
+  im.onload=()=>{img=im;start()};
+  im.src=URL.createObjectURL(file);
+});
+const em=$('empty');
+['dragenter','dragover'].forEach(n=>document.addEventListener(n,e=>{e.preventDefault();em.classList.add('drag')}));
+['dragleave','drop'].forEach(n=>document.addEventListener(n,e=>{e.preventDefault();em.classList.remove('drag')}));
+document.addEventListener('drop',e=>{const file=e.dataTransfer&&e.dataTransfer.files[0];if(!file||!file.type.startsWith('image/'))return;const im=new Image();im.onload=()=>{img=im;start()};im.src=URL.createObjectURL(file)});
+$('replay').onclick=()=>img&&start();
+$('cols').oninput=()=>{if(img){build();t=1;draw()}};
+$('ramp').onchange=$('col').onchange=()=>{if(img)draw()};
+
+function build(){
+  const cols=+$('cols').value;
+  const rows=Math.max(10,Math.round(cols*img.height/img.width*0.5));
+  const o=document.createElement('canvas');o.width=cols;o.height=rows;
+  const c=o.getContext('2d',{willReadFrequently:true});
+  c.drawImage(img,0,0,cols,rows);
+  const d=c.getImageData(0,0,cols,rows).data;
+  const b=[];
+  for(let i=0;i<cols*rows;i++){const r=d[i*4],g=d[i*4+1],bl=d[i*4+2];b.push((0.299*r+0.587*g+0.114*bl)/255)}
+  const s=[...b].sort((x,y)=>x-y);
+  const lo=s[Math.floor(s.length*.02)],hi=s[Math.floor(s.length*.98)]||1;
+  const n=b.map(v=>Math.min(1,Math.max(0,(v-lo)/(hi-lo||1))));
+  grid={cols,rows,b:n,rgb:d};
+  const cw=7,ch=14;
+  cv.width=cols*cw;cv.height=rows*ch;cv.hidden=false;$('empty').hidden=true;
+  grid.cw=cw;grid.ch=ch;$('meta').textContent='ASCII Eyes — '+cols+'×'+rows;
+}
+
+function draw(scan){
+  if(!grid)return;
+  const {cols,rows,b,rgb,cw,ch}=grid;
+  const ramp=RAMPS[$('ramp').value],mode=$('col').value;
+  const dark=css('--bg').toLowerCase().startsWith('#0');
+  const bg=css('--bg'),ink=css('--ink'),txt=css('--txt');
+  ctx.fillStyle=bg;ctx.fillRect(0,0,cv.width,cv.height);
+  ctx.font=(ch*0.95)+'px ui-monospace,Menlo,Consolas,monospace';
+  ctx.textBaseline='top';
+  const sr=scan===undefined?rows+9:scan;
+  for(let y=0;y<rows;y++){
+    if(y>sr)break;
+    const isScan=Math.abs(y-sr)<1;
+    for(let x=0;x<cols;x++){
+      const i=y*cols+x;
+      let v=dark?b[i]:1-b[i];
+      let k=Math.round(v*(ramp.length-1));
+      let chr=ramp[k];
+      if(isScan){chr=ramp[Math.floor(Math.random()*ramp.length)];ctx.fillStyle=txt}
+      else if(sr-y<4&&scan!==undefined){chr=Math.random()<.5?ramp[Math.floor(Math.random()*ramp.length)]:chr;ctx.fillStyle=ink}
+      else{
+        if(Math.random()<.0007)chr=ramp[Math.floor(Math.random()*ramp.length)];
+        ctx.fillStyle=mode==='photo'?`rgb(${rgb[i*4]},${rgb[i*4+1]},${rgb[i*4+2]})`:mode==='white'?txt:ink;
+      }
+      if(chr!==' ')ctx.fillText(chr,x*cw,y*ch);
+    }
+  }
+}
+
+let lastOut=null;
+function showOut(el,blob,name){lastOut={blob,name};const o=$('out');o.innerHTML='';o.appendChild(el);$('outw').hidden=false;$('outw').scrollIntoView({behavior:'smooth',block:'center'})}
+$('saveimg').onclick=()=>{if(!img)return;draw();cv.toBlob(b=>{const i=new Image();i.src=URL.createObjectURL(b);i.style.maxWidth='100%';showOut(i,b,'ascii-face.png')},'image/png')};
+$('rec').onclick=()=>{
+  if(!img)return;
+  const mt=window.MediaRecorder&&cv.captureStream?['video/mp4','video/webm;codecs=vp9','video/webm'].find(t=>MediaRecorder.isTypeSupported(t)):null;
+  if(!mt){$('meta').textContent='Is browser me video record nahi hota, Save Image use karo';return}
+  const rec=new MediaRecorder(cv.captureStream(30),{mimeType:mt,videoBitsPerSecond:4000000});
+  const parts=[];rec.ondataavailable=e=>{if(e.data.size)parts.push(e.data)};
+  rec.onstop=()=>{
+    const b=new Blob(parts,{type:mt.split(';')[0]});
+    const v=document.createElement('video');v.src=URL.createObjectURL(b);v.controls=true;v.loop=true;v.muted=true;v.autoplay=true;v.playsInline=true;v.style.maxWidth='100%';
+    showOut(v,b,'ascii-face.'+(mt.includes('mp4')?'mp4':'webm'));
+    $('meta').textContent='ASCII Eyes — '+grid.cols+'×'+grid.rows;$('rec').disabled=false;
+  };
+  $('rec').disabled=true;$('meta').textContent='Recording...';
+  rec.start();start(true);
+  setTimeout(()=>rec.stop(),6500);
+};
+$('shr').onclick=async()=>{
+  if(!lastOut)return;
+  const f=new File([lastOut.blob],lastOut.name,{type:lastOut.blob.type});
+  try{
+    if(navigator.canShare&&navigator.canShare({files:[f]}))await navigator.share({files:[f],title:'My ASCII face'});
+    else $('meta').textContent='Share nahi khula, image/video par long-press karke Save karo';
+  }catch(e){}
+};
+async function typeLine(html,id){
+  const tmp=document.createElement('div');tmp.innerHTML=html;
+  const text=tmp.textContent;
+  for(let i=0;i<=text.length;i+=2){
+    if(id!==run)return false;
+    term.innerHTML=term.dataset.done+html.slice(0,0)+tagSlice(html,i)+'<span class="cur"></span>';
+    await sleep(14);
+  }
+  term.dataset.done+=html+'\n';
+  return true;
+}
+function tagSlice(html,n){ // slice visible chars while keeping tags
+  let out='',vis=0,inTag=false;
+  for(const c of html){
+    if(c==='<')inTag=true;
+    if(!inTag){if(vis>=n)break;vis++}
+    out+=c;
+    if(c==='>')inTag=false;
+  }
+  const open=(out.match(/<span[^>]*>/g)||[]).length-(out.match(/<\/span>/g)||[]).length;
+  return out+'</span>'.repeat(Math.max(0,open));
+}
+
+async function start(fast){
+  const id=++run;cancelAnimationFrame(raf);
+  term.dataset.done='';
+  if(!window.__view)build();ctx.fillStyle=css('--bg');ctx.fillRect(0,0,cv.width,cv.height);
+  const lines=[
+    '<span class="k">$</span> python ascii_face.py',
+    '<span class="c">import</span> cv2, numpy <span class="c">as</span> np',
+    'img = cv2.imread(<span class="k">"photo.jpg"</span>)',
+    'g = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)',
+    'lo, hi = np.percentile(g, 2), np.percentile(g, 98)',
+    '<span class="k">rendering ascii eyes...</span>'
+  ];
+  if(fast!==true)for(const l of lines){if(!await typeLine(l,id))return}
+  const rows=grid.rows,dur=3200,t0=performance.now();
+  const step=now=>{
+    if(id!==run)return;
+    const p=Math.min(1,(now-t0)/dur);
+    if(p<1){draw(p*(rows+4));raf=requestAnimationFrame(step)}
+    else{draw();idle(id)}
+  };
+  raf=requestAnimationFrame(step);
+}
+function idle(id){
+  let last=0;
+  const loop=now=>{
+    if(id!==run)return;
+    if(now-last>200){draw();last=now}
+    raf=requestAnimationFrame(loop);
+  };
+  raf=requestAnimationFrame(loop);
+}
+
+const RAMPN=['classic','blocks','code','bin'];
+async function pipe(u8,S){const t=new S('deflate-raw');const w=t.writable.getWriter();w.write(u8);w.close();return new Uint8Array(await new Response(t.readable).arrayBuffer())}
+const deflate=u=>pipe(u,CompressionStream),inflate=u=>pipe(u,DecompressionStream);
+const b64u=u=>{let s='';u.forEach(c=>s+=String.fromCharCode(c));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')};
+const unb64u=s=>{s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';return Uint8Array.from(atob(s),c=>c.charCodeAt(0))};
+$('mklink').onclick=async()=>{
+  if(!grid)return;
+  if(!window.CompressionStream){$('meta').textContent='Is browser me link nahi banta, Chrome use karo';return}
+  const sc=Math.min(1,80/grid.cols),nc=Math.max(10,Math.round(grid.cols*sc)),nr=Math.max(5,Math.round(grid.rows*sc));
+  const raw=new Uint8Array(4+Math.ceil(nc*nr/2));
+  raw[0]=nc;raw[1]=nr;raw[2]=Math.max(0,RAMPN.indexOf($('ramp').value));raw[3]=$('col').value==='white'?1:0;
+  for(let y=0;y<nr;y++)for(let x=0;x<nc;x++){
+    const sx=Math.min(grid.cols-1,Math.floor(x/sc)),sy=Math.min(grid.rows-1,Math.floor(y/sc));
+    const q=Math.round(grid.b[sy*grid.cols+sx]*15),i=y*nc+x;
+    raw[4+(i>>1)]|=(i&1)?q:(q<<4);
+  }
+  const url=location.href.split('#')[0]+'#v='+b64u(await deflate(raw));
+  $('lnk').value=url;$('linkw').hidden=false;
+  $('linkw').scrollIntoView({behavior:'smooth',block:'center'});
+};
+$('cp').onclick=async()=>{
+  const l=$('lnk');l.select();
+  try{await navigator.clipboard.writeText(l.value);$('cp').textContent='Copied!'}catch(e){document.execCommand&&document.execCommand('copy');$('cp').textContent='Copied!'}
+  setTimeout(()=>$('cp').textContent='Copy',1500);
+};
+$('sh2').onclick=()=>{try{navigator.share&&navigator.share({title:'My ASCII face',text:'Open karke dekho',url:$('lnk').value})}catch(e){}};
+$('mine').onclick=()=>{location.hash='';location.reload()};
+async function loadView(){
+  const m=location.hash.match(/^#v=([A-Za-z0-9_-]+)/);if(!m)return;
+  try{
+    const raw=await inflate(unb64u(m[1])),nc=raw[0],nr=raw[1],b=[];
+    for(let i=0;i<nc*nr;i++){const by=raw[4+(i>>1)];b.push(((i&1)?by&15:by>>4)/15)}
+    $('ramp').value=RAMPN[raw[2]]||'classic';$('col').value=raw[3]?'white':'neon';
+    const cw=7,ch=14;grid={cols:nc,rows:nr,b,rgb:null,cw,ch};
+    cv.width=nc*cw;cv.height=nr*ch;cv.hidden=false;$('empty').hidden=true;
+    img=true;window.__view=true;document.body.classList.add('view');$('mine').hidden=false;
+    $('meta').textContent='ASCII Eyes \u2014 '+nc+'\u00d7'+nr;
+    start();
+  }catch(e){$('meta').textContent='Ye link kharab hai'}
+}
+loadView();
+</script>
+</body>
+</html>
